@@ -1,0 +1,19 @@
+# Databricks: estado local do bundle e credenciais do ambiente.
+# Nunca vai para o git: tem o host do workspace e dados da sua autenticação.
+.databricks/
+.bundle/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Segredos e chaves — este projeto não usa chave de API nenhuma, mas se um dia
+# usar, ela nunca entra no repositório (requisito 10 do desafio).
+.env
+*.pem
+*.key
+
+# Sistema
+.DS_Store

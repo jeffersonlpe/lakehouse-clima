@@ -88,3 +88,9 @@ resources:
             - task_key: silver
           notebook_task:
             notebook_path: ./notebooks/04_gold.sql
+
+  dashboards:
+    clima_por_cidade:
+      display_name: "Clima por cidade - 2025"
+      file_path: ./dashboards/clima_por_cidade.lvdash.json
+      warehouse_id: b92dc978cd721ca5

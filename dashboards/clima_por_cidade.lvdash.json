@@ -1,0 +1,361 @@
+{
+  "datasets": [
+    {
+      "displayName": "Temperatura e chuva mensal",
+      "name": "climamens",
+      "query": "SELECT MAKE_DATE(ano, mes, 1) AS mes_ref, cidade, temperatura_media_c, precipitacao_total_mm FROM clima.gold.clima_mensal_por_cidade ORDER BY ano, mes, cidade"
+    },
+    {
+      "displayName": "Dias extremos",
+      "name": "diasext",
+      "query": "WITH dias AS (SELECT cidade, data AS data_ordem, tipo_extremo, temperatura_max_c, precipitacao_mm FROM clima.gold.dias_extremos_por_cidade) SELECT cidade, DATE_FORMAT(data_ordem, 'dd/MM/yyyy') AS data, tipo_extremo, temperatura_max_c, precipitacao_mm FROM dias ORDER BY data_ordem, cidade, tipo_extremo"
+    }
+  ],
+  "pages": [
+    {
+      "displayName": "Visão geral",
+      "name": "climavisao",
+      "layout": [
+        {
+          "position": {
+            "height": 6,
+            "width": 3,
+            "x": 0,
+            "y": 0
+          },
+          "widget": {
+            "name": "tempmedia",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "climamens",
+                  "disaggregated": true,
+                  "fields": [
+                    {
+                      "expression": "`mes_ref`",
+                      "name": "mes_ref"
+                    },
+                    {
+                      "expression": "`cidade`",
+                      "name": "cidade"
+                    },
+                    {
+                      "expression": "`temperatura_media_c`",
+                      "name": "temperatura_media_c"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "encodings": {
+                "color": {
+                  "displayName": "Cidade",
+                  "fieldName": "cidade",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "x": {
+                  "axis": {
+                    "title": "Mês"
+                  },
+                  "displayName": "Mês",
+                  "fieldName": "mes_ref",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "axis": {
+                    "title": "Temperatura média (°C)"
+                  },
+                  "displayName": "Temperatura média (°C)",
+                  "fieldName": "temperatura_media_c",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Temperatura média mensal por cidade"
+              },
+              "version": 3,
+              "widgetType": "line"
+            }
+          }
+        },
+        {
+          "position": {
+            "height": 6,
+            "width": 3,
+            "x": 3,
+            "y": 0
+          },
+          "widget": {
+            "name": "chuvasoma",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "climamens",
+                  "disaggregated": true,
+                  "fields": [
+                    {
+                      "expression": "`mes_ref`",
+                      "name": "mes_ref"
+                    },
+                    {
+                      "expression": "`cidade`",
+                      "name": "cidade"
+                    },
+                    {
+                      "expression": "`precipitacao_total_mm`",
+                      "name": "precipitacao_total_mm"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "encodings": {
+                "color": {
+                  "displayName": "Cidade",
+                  "fieldName": "cidade",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "x": {
+                  "axis": {
+                    "title": "Mês"
+                  },
+                  "displayName": "Mês",
+                  "fieldName": "mes_ref",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "axis": {
+                    "title": "Chuva total (mm)"
+                  },
+                  "displayName": "Chuva total (mm)",
+                  "fieldName": "precipitacao_total_mm",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Chuva total mensal por cidade"
+              },
+              "version": 3,
+              "widgetType": "bar"
+            }
+          }
+        },
+        {
+          "position": {
+            "height": 6,
+            "width": 6,
+            "x": 0,
+            "y": 6
+          },
+          "widget": {
+            "name": "tabelaextremos",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "diasext",
+                  "disaggregated": true,
+                  "fields": [
+                    {
+                      "expression": "`cidade`",
+                      "name": "cidade"
+                    },
+                    {
+                      "expression": "`data`",
+                      "name": "data"
+                    },
+                    {
+                      "expression": "`tipo_extremo`",
+                      "name": "tipo_extremo"
+                    },
+                    {
+                      "expression": "`temperatura_max_c`",
+                      "name": "temperatura_max_c"
+                    },
+                    {
+                      "expression": "`precipitacao_mm`",
+                      "name": "precipitacao_mm"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "allowHTMLByDefault": false,
+              "condensed": true,
+              "encodings": {
+                "columns": [
+                  {
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "allowSearch": false,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "displayAs": "string",
+                    "displayName": "Cidade",
+                    "fieldName": "cidade",
+                    "highlightLinks": false,
+                    "imageHeight": "",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "linkOpenInNewTab": true,
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "order": 100000,
+                    "preserveWhitespace": false,
+                    "title": "Cidade",
+                    "type": "string",
+                    "useMonospaceFont": false,
+                    "visible": true
+                  },
+                  {
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "allowSearch": false,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "displayAs": "string",
+                    "displayName": "Data",
+                    "fieldName": "data",
+                    "highlightLinks": false,
+                    "imageHeight": "",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "linkOpenInNewTab": true,
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "order": 100001,
+                    "preserveWhitespace": false,
+                    "title": "Data",
+                    "type": "string",
+                    "useMonospaceFont": false,
+                    "visible": true
+                  },
+                  {
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "allowSearch": false,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "displayAs": "string",
+                    "displayName": "Tipo extremo",
+                    "fieldName": "tipo_extremo",
+                    "highlightLinks": false,
+                    "imageHeight": "",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "linkOpenInNewTab": true,
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "order": 100002,
+                    "preserveWhitespace": false,
+                    "title": "Tipo extremo",
+                    "type": "string",
+                    "useMonospaceFont": false,
+                    "visible": true
+                  },
+                  {
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "allowSearch": false,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "displayAs": "number",
+                    "displayName": "Temperatura máxima (°C)",
+                    "fieldName": "temperatura_max_c",
+                    "highlightLinks": false,
+                    "imageHeight": "",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "linkOpenInNewTab": true,
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "numberFormat": "0.0",
+                    "order": 100003,
+                    "preserveWhitespace": false,
+                    "title": "Temperatura máxima (°C)",
+                    "type": "float",
+                    "useMonospaceFont": false,
+                    "visible": true
+                  },
+                  {
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "allowSearch": false,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "displayAs": "number",
+                    "displayName": "Precipitação (mm)",
+                    "fieldName": "precipitacao_mm",
+                    "highlightLinks": false,
+                    "imageHeight": "",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "linkOpenInNewTab": true,
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "numberFormat": "0.0",
+                    "order": 100004,
+                    "preserveWhitespace": false,
+                    "title": "Precipitação (mm)",
+                    "type": "float",
+                    "useMonospaceFont": false,
+                    "visible": true
+                  }
+                ]
+              },
+              "invisibleColumns": [],
+              "frame": {
+                "showTitle": true,
+                "title": "Dias extremos por cidade e tipo"
+              },
+              "itemsPerPage": 25,
+              "paginationSize": "default",
+              "version": 1,
+              "widgetType": "table",
+              "withRowNumber": false
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

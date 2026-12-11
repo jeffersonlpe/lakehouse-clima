@@ -153,13 +153,16 @@ não consulta o Databricks em tempo de execução.
 
 ### Execução completa 8/8 verde e idempotência provada
 
-Execução final `run_id = 26580783886566` (10/12/2026, 23:33–23:35,
-`1m 39s`, 8/8 `Succeeded`), com Bronze em paralelo, Silver e Gold
-encadeadas pelo `depends_on`.
+Execução final [`run_id = 185843414418526`](https://dbc-28027f4a-8482.cloud.databricks.com/jobs/892643799772514/runs/185843414418526?o=7474646796682740)
+(11/12/2026, 01:51:46–01:53:39, `1m 53s`, 8/8 `Succeeded`), com Bronze
+em paralelo, Silver e Gold encadeadas pelo `depends_on`.
 
 **Lista das 8 tasks verdes:** `extract_sao_paulo`, `extract_rio_de_janeiro`,
 `extract_belo_horizonte`, `bronze_sao_paulo`, `bronze_rio_de_janeiro`,
 `bronze_belo_horizonte`, `silver`, `gold`.
+
+**Reconciliação dos dias extremos:** 246 linhas na Gold e 246 na Silver;
+`contagens_batem = true`.
 
 ## 05 · Limitações conhecidas
 

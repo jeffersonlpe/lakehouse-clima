@@ -1,0 +1,90 @@
+# Databricks Asset Bundle do projeto final: lakehouse de clima (Open-Meteo).
+# Como usar: no VS Code, com o Antigravity, rode
+#   databricks bundle validate -t dev
+#   databricks bundle deploy -t dev
+#   databricks bundle run lakehouse_clima -t dev
+# O Job também fica versionado aqui, como pede a aula 4: quem mudar um
+# parâmetro do Job deixa rastro no git, e não só na interface do Databricks.
+
+bundle:
+  name: lakehouse-clima
+
+# O host é o endereço do workspace Free Edition. Troque SEU-WORKSPACE pelo
+# número do seu workspace (o que aparece na URL quando você abre o Databricks).
+# Se você já fez `databricks auth login --profile dev`, o CLI usa o perfil
+# e este host só confirma para onde vai o deploy.
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: https://dbc-28027f4a-8482.cloud.databricks.com
+
+resources:
+  jobs:
+    lakehouse_clima:
+      name: lakehouse-clima
+      # O Job roda com compute serverless, que é o que o Free Edition oferece
+      # (não dá para criar cluster no Free).
+      tasks:
+        # --- Extração: um notebook, uma cidade por task (parâmetro cidade) ---
+        - task_key: extract_sao_paulo
+          notebook_task:
+            notebook_path: ./notebooks/01_extract_api.py
+            base_parameters:
+              cidade: sao_paulo
+              ano: "2025"
+        - task_key: extract_rio_de_janeiro
+          notebook_task:
+            notebook_path: ./notebooks/01_extract_api.py
+            base_parameters:
+              cidade: rio_de_janeiro
+              ano: "2025"
+        - task_key: extract_belo_horizonte
+          notebook_task:
+            notebook_path: ./notebooks/01_extract_api.py
+            base_parameters:
+              cidade: belo_horizonte
+              ano: "2025"
+
+        # --- Bronze: um notebook só, parametrizado por cidade ---
+        - task_key: bronze_sao_paulo
+          depends_on:
+            - task_key: extract_sao_paulo
+          notebook_task:
+            notebook_path: ./notebooks/02_bronze.py
+            base_parameters:
+              cidade: sao_paulo
+              ano: "2025"
+        - task_key: bronze_rio_de_janeiro
+          depends_on:
+            - task_key: extract_rio_de_janeiro
+          notebook_task:
+            notebook_path: ./notebooks/02_bronze.py
+            base_parameters:
+              cidade: rio_de_janeiro
+              ano: "2025"
+        - task_key: bronze_belo_horizonte
+          depends_on:
+            - task_key: extract_belo_horizonte
+          notebook_task:
+            notebook_path: ./notebooks/02_bronze.py
+            base_parameters:
+              cidade: belo_horizonte
+              ano: "2025"
+
+        # --- Silver: junta as três Bronze, com MERGE ---
+        - task_key: silver
+          depends_on:
+            - task_key: bronze_sao_paulo
+            - task_key: bronze_rio_de_janeiro
+            - task_key: bronze_belo_horizonte
+          notebook_task:
+            notebook_path: ./notebooks/03_silver.sql
+
+        # --- Gold: duas tabelas em SQL simples ---
+        - task_key: gold
+          depends_on:
+            - task_key: silver
+          notebook_task:
+            notebook_path: ./notebooks/04_gold.sql

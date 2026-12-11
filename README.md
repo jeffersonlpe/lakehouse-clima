@@ -1,7 +1,7 @@
 # Lakehouse de clima — Relatório Executivo e Técnico (2025)
 
-Projeto final do módulo Pleno: um lakehouse completo no Databricks Free Edition,
-da API até a Gold, com Job no bundle e tudo versionado no GitHub.
+Um lakehouse completo no Databricks, da API até a Gold, com Job versionado
+em bundle e tudo versionado no GitHub.
 
 **Recorte e transparência metodológica:** dados reais de 2025, 1º de janeiro a
 31 de dezembro, **1.095 dias** (365 por cidade) nas três cidades, com as
@@ -16,6 +16,7 @@ variáveis diárias da Open-Meteo. Sem chave de API, sem cadastro.
 | Bronze → Silver → Gold | **1.095 linhas, retenção 100%** |
 | Idempotência & Qualidade | **0 / 0 linhas** (segundo MERGE: 0; DQ: 0 violações) |
 | Job | **8/8 tasks verdes** |
+| Dias extremos (Gold) | **246** |
 
 ## A pergunta
 
@@ -29,21 +30,16 @@ mês em cada cidade) e o dia extremo (quais dias foram de calor ou chuva forte).
 
 **Open-Meteo — API de clima histórico** (`archive-api.open-meteo.com/v1/archive`).
 
-- Sem chave, sem cadastro, sem segredo para guardar. Por isso o requisito 10
-  do desafio (não vazar chave) está cumprido por construção: não há chave.
+- Sem chave, sem cadastro, sem segredo para guardar.
 - Resposta em JSON, com os dias em arrays paralelos dentro de `daily`.
 - Variáveis pedidas: `temperature_2m_max`, `temperature_2m_min`,
   `temperature_2m_mean`, `precipitation_sum`, `wind_speed_10m_max`.
 - Limite: um pedido por mês, por cidade — 36 pedidos no total, bem abaixo
   de qualquer cota do Free Edition.
-- Volume: 365 dias x 3 cidades = **1.095 linhas**. Milhares, como pede o
-  desafio. Milhões, não.
+- Volume: 365 dias x 3 cidades = **1.095 linhas**.
 - Documentação lida antes de escrever o código:
   `https://open-meteo.com/en/docs/historical-weather-api`
   (endpoint `/v1/archive`, `daily` exige `timezone`, datas em `yyyy-mm-dd`).
-
-Por que não USGS nem EMSC: o desafio diz que elas não valem — o projeto é
-justamente o caminho sem gabarito.
 
 ## 01 · Arquitetura & Engenharia
 
@@ -88,7 +84,7 @@ silver                    clima.silver.clima_diario
   │  04_gold.sql — SQL simples
   ▼
 gold                      clima.gold.clima_mensal_por_cidade (36 linhas)
-                          clima.gold.dias_extremos_por_cidade
+                          clima.gold.dias_extremos_por_cidade (246 linhas)
 ```
 
 Catálogo próprio no Unity Catalog: `clima`, com os schemas `bronze`, `silver`
@@ -136,18 +132,23 @@ não some em silêncio.
 | **Bronze por fonte** | Uma tabela por cidade | Cada origem gera sua Bronze; a união só acontece na Silver, com a coluna `fonte` marcando a origem. |
 | **Data quality** | Linha que viola sai da Silver; o Job não falha | Valor quebrado da grade de reanálise não é dia quente de verdade. As excluídas ficam contadas na conferência. |
 
-## 03 · Dashboard Databricks
+## 03 · Dashboard
 
-Dashboard em construção com as tabelas Gold: gráfico de linha da temperatura
+Dashboard no Databricks com as tabelas Gold: gráfico de linha da temperatura
 média mensal por cidade, gráfico de barras da chuva total mensal por cidade
 e tabela dos dias extremos por cidade e tipo. Tabelas de origem:
 `clima.gold.clima_mensal_por_cidade` e `clima.gold.dias_extremos_por_cidade`.
+Definição versionada em `clima_por_cidade.lvdash.json`, registrada no
+`databricks.yml`.
+
+Também há uma versão em site estático (`index.html` + dados exportados em
+JSON), com os mesmos gráficos e tabela, para quem não tem acesso ao Databricks.
 
 ## 04 · Evidências operacionais (Databricks Jobs & Delta Lake)
 
 ### Execução completa 8/8 verde e idempotência provada
 
-Re-execução final `run_id = 26580783886566` (10/12/2026, 23:33–23:35,
+Execução final `run_id = 26580783886566` (10/12/2026, 23:33–23:35,
 `1m 39s`, 8/8 `Succeeded`), com Bronze em paralelo, Silver e Gold
 encadeadas pelo `depends_on`.
 
@@ -211,11 +212,11 @@ Ou, na interface do Databricks: Workflows > `lakehouse-clima` > Run now.
 A ordem é garantida pelo `depends_on`: extração -> Bronze -> Silver -> Gold.
 No fim, todas as tasks têm que estar verdes.
 
-### 5. Conferir (e preencher o checklist)
+### 5. Conferir
 
-Rode os notebooks na ordem e anote os números em `CHECKLIST_ENTREGA.md`:
-landing (365 dias por cidade), Bronze (12 linhas por tabela), Silver
-(1.095 linhas), segundo MERGE (0 linhas), Gold (chuva total igual à Silver).
+Rode os notebooks na ordem e anote os números: landing (365 dias por
+cidade), Bronze (12 linhas por tabela), Silver (1.095 linhas),
+segundo MERGE (0 linhas), Gold (chuva total igual à Silver).
 
 ### Alternativa sem VS Code
 
@@ -230,9 +231,8 @@ deixa o Job versionado no git.
 ```
 lakehouse-clima/
 ├── README.md                    # este arquivo
-├── CHECKLIST_ENTREGA.md         # o que preencher para o formulário
-├── CHECKLIST_REQUISITOS.md      # requisitos 1-10 e aulas 1-4, com status
 ├── databricks.yml               # bundle + Job (tasks, parâmetros, depends_on)
+├── clima_por_cidade.lvdash.json # dashboard Databricks versionado
 ├── .gitignore                   # .databricks/ e segredos fora do git
 └── notebooks/
     ├── 01_extract_api.py        # API -> landing (com conferência)

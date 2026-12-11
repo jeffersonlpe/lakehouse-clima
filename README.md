@@ -1,7 +1,21 @@
-# Lakehouse de clima — da API até a Gold
+# Lakehouse de clima — Relatório Executivo e Técnico (2025)
 
 Projeto final do módulo Pleno: um lakehouse completo no Databricks Free Edition,
 da API até a Gold, com Job no bundle e tudo versionado no GitHub.
+
+**Recorte e transparência metodológica:** dados reais de 2025, 1º de janeiro a
+31 de dezembro, **1.095 dias** (365 por cidade) nas três cidades, com as
+variáveis diárias da Open-Meteo. Sem chave de API, sem cadastro.
+
+## Resumo em números
+
+| Indicador | Valor |
+|---|---|
+| Dias reconciliados (2025) | **1.095** |
+| Arquivos na landing | **36/36 = 100%** (12 meses x 3 cidades) |
+| Bronze → Silver → Gold | **1.095 linhas, retenção 100%** |
+| Idempotência & Qualidade | **0 / 0 linhas** (segundo MERGE: 0; DQ: 0 violações) |
+| Job | **8/8 tasks verdes** |
 
 ## A pergunta
 
@@ -31,7 +45,28 @@ mês em cada cidade) e o dia extremo (quais dias foram de calor ou chuva forte).
 Por que não USGS nem EMSC: o desafio diz que elas não valem — o projeto é
 justamente o caminho sem gabarito.
 
-## O desenho das camadas
+## 01 · Arquitetura & Engenharia
+
+### Arquitetura Medallion no Unity Catalog (`clima`)
+
+Todo o fluxo é declarado como código via **Databricks Asset Bundles**
+(`databricks.yml`), com compute serverless.
+
+**Landing + Bronze** — 1 notebook de extração (`01_extract_api.py`) e
+1 notebook parametrizado de Bronze (`02_bronze.py`, widget `cidade`),
+snapshots por mês conferidos contra a API (365 dias por cidade) e Auto Loader
+com checkpoint.
+
+**Silver (`silver.clima_diario`)** — Contrato explícito com colunas comentadas,
+grão de 1 linha por cidade por dia, 4 regras de data quality e `MERGE`
+idempotente por `(cidade, data)` com versão `ingestao_em`.
+
+**Gold (2 tabelas SQL)** — `clima_mensal_por_cidade` (36 linhas:
+12 meses x 3 cidades) e `dias_extremos_por_cidade`
+(calor: máxima a partir de 30 °C; chuva forte: a partir de 20 mm),
+com conferência conjunta contra a Silver.
+
+### O desenho das camadas
 
 ```
 API Open-Meteo
@@ -57,7 +92,37 @@ gold                      clima.gold.clima_mensal_por_cidade (36 linhas)
 ```
 
 Catálogo próprio no Unity Catalog: `clima`, com os schemas `bronze`, `silver`
-e `gold` e o volume `landing` (requisito 1).
+e `gold` e o volume `landing`.
+
+### Reconciliação ponta a ponta entre camadas
+
+| Camada | São Paulo | Rio de Janeiro | Belo Horizonte | Total | Evidência |
+|---|---|---|---|---|---|
+| API Open-Meteo | 365 | 365 | 365 | 1.095 | 36/36 meses conferidos antes de gravar |
+| Bronze (Auto Loader) | 12 arquivos | 12 arquivos | 12 arquivos | 36 arquivos | 1 linha por arquivo/mês |
+| Silver (`clima.silver.clima_diario`) | 365 | 365 | 365 | 1.095 | 0 linhas no segundo MERGE |
+| Gold (`clima_mensal_por_cidade`) | 12 | 12 | 12 | 36 | Retenção 100% · chuva total igual à Silver |
+
+## 02 · Insights de negócio & Qualidade
+
+> **O dado de 2025, olhado antes de escrever as regras:** máxima entre
+> 12,5 e 39,4 °C; mínima entre 5,4 e 27,9 °C; chuva entre 0 e 51,8 mm;
+> zero dias com nulo. Os intervalos das regras têm folga de propósito.
+
+> **Dia seco é dado bom:** 0 mm de chuva é dia sem chuva, não dado quebrado —
+> por isso a regra R3 aceita 0 mm e só corta acima de 200 mm.
+
+**Data quality nascido do dado real:** as 4 regras foram escritas a partir
+dos intervalos observados em 2025, e não do palpite. Com o dado de 2025, o
+esperado é **0 violações** em todas — e se aparecer alguma, ela fica contada,
+não some em silêncio.
+
+| Regra | O que verifica | O que acontece com quem viola |
+|---|---|---|
+| R1 | Chave `(cidade, data)` sem nulo e sem repetição | Sai da Silver (chave repetida quebraria o MERGE) |
+| R2 | Temperatura entre -10 e 45 °C, máxima >= mínima, média entre mínima e máxima | Sai da Silver |
+| R3 | Precipitação entre 0 e 200 mm (0 mm é dia seco: dado bom, fica) | Sai da Silver |
+| R4 | Data dentro de 2025 e não no futuro | Sai da Silver |
 
 ## As decisões (e por quê)
 
@@ -68,63 +133,64 @@ e `gold` e o volume `landing` (requisito 1).
 | **Versão do MERGE** | `ingestao_em` (hora em que a linha chegou na Bronze) | A API não tem campo de última atualização. A versão é a ingestão: se o dia for extraído de novo, chega com `ingestao_em` maior e o MERGE atualiza; se for a mesma ingestão, nada muda. |
 | **Escopo** | Só 2025, só as 3 cidades, só as 5 variáveis diárias | A pergunta é sobre 2025 nessas cidades. Nada de outros anos ou fontes entra na Silver. |
 | **Fatia da Bronze** | `cidade` (widget) | É o jeito natural de fatiar esta API, e vira o parâmetro da Bronze: a landing lida e a tabela criada saem do widget. |
-| **Bronze por fonte** | Uma tabela por cidade | Como na aula 3: cada origem gera sua Bronze; a união só acontece na Silver, com a coluna `fonte` marcando a origem. |
+| **Bronze por fonte** | Uma tabela por cidade | Cada origem gera sua Bronze; a união só acontece na Silver, com a coluna `fonte` marcando a origem. |
 | **Data quality** | Linha que viola sai da Silver; o Job não falha | Valor quebrado da grade de reanálise não é dia quente de verdade. As excluídas ficam contadas na conferência. |
 
-## Data quality (regras escritas a partir do dado)
+## 03 · Dashboard Databricks
 
-Antes de escrever as regras, conferi o dado de 2025 inteiro nas três cidades:
-máxima entre 12,5 e 39,4 °C; mínima entre 5,4 e 27,9 °C; chuva entre 0 e
-51,8 mm; zero dias com nulo. Os intervalos têm folga de propósito.
+Dashboard em construção com as tabelas Gold: gráfico de linha da temperatura
+média mensal por cidade, gráfico de barras da chuva total mensal por cidade
+e tabela dos dias extremos por cidade e tipo. Tabelas de origem:
+`clima.gold.clima_mensal_por_cidade` e `clima.gold.dias_extremos_por_cidade`.
 
-| Regra | O que verifica | O que acontece com quem viola |
-|---|---|---|
-| R1 | Chave `(cidade, data)` sem nulo e sem repetição | Sai da Silver (chave repetida quebraria o MERGE) |
-| R2 | Temperatura entre -10 e 45 °C, máxima >= mínima, média entre mínima e máxima | Sai da Silver |
-| R3 | Precipitação entre 0 e 200 mm (0 mm é dia seco: dado bom, fica) | Sai da Silver |
-| R4 | Data dentro de 2025 e não no futuro | Sai da Silver |
+## 04 · Evidências operacionais (Databricks Jobs & Delta Lake)
 
-Cada regra mostra quantas linhas a violam, no notebook 03. Com o dado de
-2025, o esperado é **0 violações** em todas — e se aparecer alguma, ela fica
-contada, não some em silêncio.
+### Execução completa 8/8 verde e idempotência provada
 
-## Conferências e idempotência
+Re-execução final `run_id = 26580783886566` (10/12/2026, 23:33–23:35,
+`1m 39s`, 8/8 `Succeeded`), com Bronze em paralelo, Silver e Gold
+encadeadas pelo `depends_on`.
 
-| Camada | Conferência | Esperado |
-|---|---|---|
-| Landing x API | Dias devolvidos = dias do mês, em cada pedido; total do ano | 365 dias por cidade |
-| Bronze | 12 linhas por tabela (um arquivo por mês) | 36 linhas no total |
-| Silver x Bronze | Dias na origem = dias na Silver, por cidade | 1.095 linhas |
-| Gold x Silver | Soma da chuva mensal = soma da chuva diária; dias extremos conferidos | Iguais |
-| Idempotência | O segundo MERGE do notebook 03 mexe em **0 linhas** | 0 linhas |
+**Lista das 8 tasks verdes:** `extract_sao_paulo`, `extract_rio_de_janeiro`,
+`extract_belo_horizonte`, `bronze_sao_paulo`, `bronze_rio_de_janeiro`,
+`bronze_belo_horizonte`, `silver`, `gold`.
+
+## 05 · Limitações conhecidas
+
+- **Recorte de dados:** só 2025 e só as 3 cidades; nada de outros anos
+  ou fontes entra na Silver.
+- **Sem ML:** não há modelo neste projeto — a pergunta é descritiva
+  (temperatura e chuva por mês e por dia extremo) e as 2 tabelas Gold
+  respondem a ela sem modelo.
+- **Versão do MERGE:** como a API não tem campo de última atualização,
+  a versão é `ingestao_em`; uma re-extração do mesmo dia gera uma versão
+  nova, e o segundo MERGE da mesma ingestão mexe em 0 linhas.
+- **Bronze sem a coluna `cidade`:** o Auto Loader só manteve `mes` como
+  coluna de partição, e o `daily` chegou como STRING — a Silver corrige
+  isso com literal por cidade e `FROM_JSON` (ver "Onde travou" abaixo).
 
 ## Como rodar
 
 ### Pré-requisitos
 
-- Conta no **Databricks Free Edition criada com e-mail do Google** (aula 1:
-  com outro e-mail, algumas rotas para a internet podem falhar).
+- Conta no **Databricks Free Edition criada com e-mail do Google**.
 - **Databricks CLI** instalado no PC (`databricks --version` para conferir).
-- **VS Code com o Antigravity** (ou outro agente): é ele que vai rodar os
+- **VS Code com o Copilot**: é ele que vai rodar os
   comandos abaixo no seu PC e falar com o seu Databricks.
 - Conta no **GitHub** (o repositório tem que ser **público**).
 
 ### 1. Clonar e entrar no projeto (no VS Code)
 
 ```bash
-git clone https://github.com/SEU-USUARIO/lakehouse-clima.git
+git clone https://github.com/jeffersonlpe/lakehouse-clima.git
 cd lakehouse-clima
 ```
 
 ### 2. Ligar o CLI ao seu workspace (só na primeira vez)
 
 ```bash
-databricks auth login --host https://SEU-WORKSPACE.cloud.databricks.com --profile dev
+databricks auth login --host https://dbc-28027f4a-8482.cloud.databricks.com --profile dev
 ```
-
-Troque `SEU-WORKSPACE` pelo número do seu workspace (o que aparece na URL
-quando você abre o Databricks). Faça o mesmo no `databricks.yml`, no campo
-`targets.dev.workspace.host`.
 
 ### 3. Validar e fazer o deploy do bundle
 
@@ -156,8 +222,8 @@ landing (365 dias por cidade), Bronze (12 linhas por tabela), Silver
 Dá para fazer tudo pela interface do Databricks: crie uma **Git Folder**
 apontando para o repositório, importe os notebooks e rode um por um na ordem
 (01, 02 com cada cidade no widget, 03, 04). O Job pode ser criado em
-Workflows seguindo o `databricks.yml` — mas o caminho do bundle é o que a
-aula 4 ensina, e é o que deixa o Job versionado no git.
+Workflows seguindo o `databricks.yml` — mas o caminho do bundle é o que
+deixa o Job versionado no git.
 
 ## Estrutura do repositório
 
@@ -165,6 +231,7 @@ aula 4 ensina, e é o que deixa o Job versionado no git.
 lakehouse-clima/
 ├── README.md                    # este arquivo
 ├── CHECKLIST_ENTREGA.md         # o que preencher para o formulário
+├── CHECKLIST_REQUISITOS.md      # requisitos 1-10 e aulas 1-4, com status
 ├── databricks.yml               # bundle + Job (tasks, parâmetros, depends_on)
 ├── .gitignore                   # .databricks/ e segredos fora do git
 └── notebooks/
@@ -173,6 +240,17 @@ lakehouse-clima/
     ├── 03_silver.sql            # Bronze -> Silver (contrato, DQ, MERGE)
     └── 04_gold.sql              # Silver -> Gold (2 tabelas, SQL simples)
 ```
+
+## Onde travou (e o que foi feito)
+
+- **Silver falhou 2 vezes:** 1) a Bronze não tinha a coluna `cidade`
+  (só `mes` como partição) — corrigido com literal por cidade na Silver;
+  2) o `daily` chegou na Bronze como STRING — corrigido com `FROM_JSON`.
+- **Timeout da API no extract de Belo Horizonte:** resolvido na nova
+  tentativa do Job.
+- **`databricks.yml` inicial:** tinha o host placeholder e um campo
+  `environment` inválido — corrigidos para o workspace
+  `dbc-28027f4a-8482.cloud.databricks.com`.
 
 ## Onde pode travar (e o que fazer)
 

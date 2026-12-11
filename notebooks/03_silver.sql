@@ -145,6 +145,44 @@ SELECT 'R4_data_fora_de_2025_ou_no_futuro',
   FROM vw_clima_origem
   WHERE data < DATE('2025-01-01') OR data > DATE('2025-12-31') OR data > CURRENT_DATE();
 
+-- Conferência: até 10 linhas que violam cada regra; não altera o MERGE.
+-- COMMAND ----------
+-- R1: chaves nulas ou repetidas
+SELECT cidade, data, temperatura_max_c, temperatura_min_c, temperatura_media_c,
+  precipitacao_mm, vento_max_kmh, latitude, longitude, fonte, arquivo_origem,
+  ingestao_em, ocorrencias_chave
+FROM (
+  SELECT *, COUNT(*) OVER (PARTITION BY cidade, data) AS ocorrencias_chave
+  FROM vw_clima_origem
+) AS linhas
+WHERE cidade IS NULL OR data IS NULL OR ocorrencias_chave > 1
+LIMIT 10;
+
+-- COMMAND ----------
+-- R2: temperaturas fora do intervalo ou inconsistentes
+SELECT *
+FROM vw_clima_origem
+WHERE temperatura_max_c < -10 OR temperatura_max_c > 45
+   OR temperatura_min_c < -10 OR temperatura_min_c > 45
+   OR temperatura_max_c < temperatura_min_c
+   OR temperatura_media_c < temperatura_min_c
+   OR temperatura_media_c > temperatura_max_c
+LIMIT 10;
+
+-- COMMAND ----------
+-- R3: precipitação negativa ou acima do limite
+SELECT *
+FROM vw_clima_origem
+WHERE precipitacao_mm < 0 OR precipitacao_mm > 200
+LIMIT 10;
+
+-- COMMAND ----------
+-- R4: data fora de 2025 ou futura
+SELECT *
+FROM vw_clima_origem
+WHERE data < DATE('2025-01-01') OR data > DATE('2025-12-31') OR data > CURRENT_DATE()
+LIMIT 10;
+
 -- COMMAND ----------
 
 -- MAGIC %md

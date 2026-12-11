@@ -83,6 +83,22 @@ SELECT
     WHERE temperatura_max_c >= 30 OR precipitacao_mm >= 20) AS dias_extremos_esperados,
   (SELECT MAX(temperatura_max_c) FROM clima.gold.dias_extremos_por_cidade) AS maior_temp_gold,
   (SELECT MAX(temperatura_max_c) FROM clima.silver.clima_diario) AS maior_temp_silver;
+
+-- COMMAND ----------
+-- Conferência explícita das contagens de dias extremos entre Silver e Gold.
+WITH contagens AS (
+  SELECT
+    (SELECT COUNT(*) FROM clima.silver.clima_diario
+      WHERE temperatura_max_c >= 30 OR precipitacao_mm >= 20) AS dias_silver,
+    (SELECT COUNT(*) FROM clima.gold.dias_extremos_por_cidade) AS dias_gold
+)
+SELECT
+  dias_silver AS dias_extremos_silver,
+  dias_gold AS dias_extremos_gold,
+  dias_silver = dias_gold AS contagens_batem
+FROM contagens;
+
+-- COMMAND ----------
 SELECT cidade, tipo_extremo, COUNT(*) AS dias
 FROM clima.gold.dias_extremos_por_cidade
 GROUP BY cidade, tipo_extremo ORDER BY cidade, tipo_extremo;

@@ -143,6 +143,9 @@ Definição versionada em `clima_por_cidade.lvdash.json`, registrada no
 
 Também há uma versão em site estático (`index.html` + dados exportados em
 JSON), com os mesmos gráficos e tabela, para quem não tem acesso ao Databricks.
+Para abrir localmente, execute `python -m http.server 8000` na raiz do projeto
+e acesse `http://localhost:8000`. O site lê o snapshot `dashboard_data.json`;
+não consulta o Databricks em tempo de execução.
 
 ## 04 · Evidências operacionais (Databricks Jobs & Delta Lake)
 
@@ -232,8 +235,11 @@ deixa o Job versionado no git.
 lakehouse-clima/
 ├── README.md                    # este arquivo
 ├── databricks.yml               # bundle + Job (tasks, parâmetros, depends_on)
-├── clima_por_cidade.lvdash.json # dashboard Databricks versionado
 ├── .gitignore                   # .databricks/ e segredos fora do git
+├── index.html                   # site estático do dashboard
+├── dashboard_data.json          # snapshot exportado das tabelas Gold
+├── dashboards/
+│   └── clima_por_cidade.lvdash.json # dashboard Databricks versionado
 └── notebooks/
     ├── 01_extract_api.py        # API -> landing (com conferência)
     ├── 02_bronze.py             # landing -> Bronze (Auto Loader, parametrizado)
